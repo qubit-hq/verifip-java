@@ -8,9 +8,11 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
@@ -86,8 +88,136 @@ public class VerifIPClient implements AutoCloseable {
         if (ip == null || ip.isEmpty()) {
             throw new IllegalArgumentException("ip is required");
         }
-        JSONObject data = request("GET", "/v1/check?ip=" + java.net.URLEncoder.encode(ip, java.nio.charset.StandardCharsets.UTF_8), null, true);
+        JSONObject data = request("GET", "/v1/check?ip=" + URLEncoder.encode(ip, StandardCharsets.UTF_8), null, true);
         return CheckResponse.fromJson(data);
+    }
+
+    /**
+     * Check a single email address for risk.
+     *
+     * @param email email address to check
+     * @return EmailResponse with risk score, validation flags, and signal breakdown
+     * @throws InvalidRequestException  if the email is malformed
+     * @throws AuthenticationException  if the API key is invalid or disabled
+     * @throws RateLimitException       if the daily limit is exceeded
+     */
+    public EmailResponse checkEmail(String email) {
+        if (email == null || email.isEmpty()) {
+            throw new IllegalArgumentException("email is required");
+        }
+        JSONObject data = request("GET", "/v1/check/email?email=" + URLEncoder.encode(email, StandardCharsets.UTF_8), null, true);
+        return EmailResponse.fromJson(data);
+    }
+
+    /**
+     * Check a phone number for risk.
+     *
+     * @param phone phone number to check
+     * @return PhoneResponse with risk score, validation flags, and signal breakdown
+     * @throws InvalidRequestException  if the phone number is malformed
+     * @throws AuthenticationException  if the API key is invalid or disabled
+     * @throws RateLimitException       if the daily limit is exceeded
+     */
+    public PhoneResponse checkPhone(String phone) {
+        if (phone == null || phone.isEmpty()) {
+            throw new IllegalArgumentException("phone is required");
+        }
+        JSONObject data = request("GET", "/v1/check/phone?phone=" + URLEncoder.encode(phone, StandardCharsets.UTF_8), null, true);
+        return PhoneResponse.fromJson(data);
+    }
+
+    /**
+     * Check a URL for reputation and threats.
+     *
+     * @param url URL to check
+     * @return UrlResponse with risk score, threat flags, and signal breakdown
+     * @throws InvalidRequestException  if the URL is malformed
+     * @throws AuthenticationException  if the API key is invalid or disabled
+     * @throws RateLimitException       if the daily limit is exceeded
+     */
+    public UrlResponse checkUrl(String url) {
+        if (url == null || url.isEmpty()) {
+            throw new IllegalArgumentException("url is required");
+        }
+        JSONObject data = request("GET", "/v1/check/url?url=" + URLEncoder.encode(url, StandardCharsets.UTF_8), null, true);
+        return UrlResponse.fromJson(data);
+    }
+
+    /**
+     * Perform a WHOIS lookup for an IP address.
+     *
+     * @param ip IPv4 or IPv6 address to look up
+     * @return WhoisResponse with network, organization, and ASN details
+     * @throws InvalidRequestException  if the IP is malformed
+     * @throws AuthenticationException  if the API key is invalid or disabled
+     * @throws RateLimitException       if the daily limit is exceeded
+     */
+    public WhoisResponse checkWhois(String ip) {
+        if (ip == null || ip.isEmpty()) {
+            throw new IllegalArgumentException("ip is required");
+        }
+        JSONObject data = request("GET", "/v1/whois?ip=" + URLEncoder.encode(ip, StandardCharsets.UTF_8), null, true);
+        return WhoisResponse.fromJson(data);
+    }
+
+    /**
+     * Report an IP address as fraudulent or legitimate.
+     *
+     * @param ip       IPv4 or IPv6 address to report
+     * @param isFraud  whether the IP is fraudulent
+     * @param category optional fraud category
+     * @param comment  optional comment
+     * @return ReportResponse with submission confirmation
+     * @throws AuthenticationException  if the API key is invalid or disabled
+     * @throws RateLimitException       if the daily limit is exceeded
+     */
+    public ReportResponse report(String ip, boolean isFraud, String category, String comment) {
+        if (ip == null || ip.isEmpty()) {
+            throw new IllegalArgumentException("ip is required");
+        }
+        JSONObject body = new JSONObject();
+        body.put("ip", ip);
+        body.put("is_fraud", isFraud);
+        if (category != null && !category.isEmpty()) {
+            body.put("category", category);
+        }
+        if (comment != null && !comment.isEmpty()) {
+            body.put("comment", comment);
+        }
+        JSONObject data = request("POST", "/v1/report", body.toString(), true);
+        return ReportResponse.fromJson(data);
+    }
+
+    /**
+     * Run a unified risk assessment across multiple entity types.
+     *
+     * @param ip    optional IPv4 or IPv6 address
+     * @param email optional email address
+     * @param phone optional phone number
+     * @param url   optional URL
+     * @return AssessResponse with overall risk and per-entity results
+     * @throws AuthenticationException  if the API key is invalid or disabled
+     * @throws RateLimitException       if the daily limit is exceeded
+     */
+    public AssessResponse assess(String ip, String email, String phone, String url) {
+        JSONObject body = new JSONObject();
+        if (ip != null && !ip.isEmpty()) {
+            body.put("ip", ip);
+        }
+        if (email != null && !email.isEmpty()) {
+            body.put("email", email);
+        }
+        if (phone != null && !phone.isEmpty()) {
+            body.put("phone", phone);
+        }
+        if (url != null && !url.isEmpty()) {
+            body.put("url", url);
+        }
+        if (body.isEmpty()) {
+            throw new IllegalArgumentException("At least one parameter (ip, email, phone, or url) is required");
+        }
+        JSONObject data = request("POST", "/v1/assess", body.toString(), true);
+        return AssessResponse.fromJson(data);
     }
 
     /**
